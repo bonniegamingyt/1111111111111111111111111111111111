@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tiny Garden Simulator</title>
+<style>
+:root{--panel:#ffffff;--accent:#4CAF50;--muted:#6b7280;--soil-dark:#7b4b24;--soil-light:#a86c3b;font-family:'Segoe UI', Roboto,'Helvetica Neue',Arial,sans-serif;}
+*{box-sizing:border-box;}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;transition:background 1s ease;}
+body.morning{background:linear-gradient(180deg,#c8f7c5,#b6e7a9);}
+body.afternoon{background:linear-gradient(180deg,#87ceeb,#fdf6b2);}
+body.evening{background:linear-gradient(180deg,#2c3e50,#4b0082);}
+.game{width:980px;background:var(--panel);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,0.15);overflow:hidden;display:grid;grid-template-columns:280px 1fr;border:4px solid #d7f5d5;}
+.sidebar{padding:20px;border-right:2px solid #eef3ec;background:linear-gradient(180deg,#f7fff7,#ecffed);}
+.title{font-weight:800;font-size:24px;color:#0f5132;margin-bottom:10px;}
+.stats{font-size:14px;color:var(--muted);margin-bottom:12px;transition:all 0.4s ease;}
+.stats.flash{color:#2c7a2c;font-weight:700;transform:scale(1.2);}
+.money{font-size:22px;color:var(--accent);font-weight:800;}
+.toolbar{display:flex;flex-direction:column;gap:12px;margin-top:18px;}
+.tool{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:10px 12px;border-radius:10px;border:2px solid #e6f2e8;background:#fff;cursor:pointer;transition:all 0.2s ease;}
+.tool:hover{background:#f4fff4;transform:scale(1.02);}
+.tool.active{box-shadow:inset 0 0 0 3px rgba(76,175,80,0.3);border-color:var(--accent);background:#f0fff0;}
+.tool .label{font-weight:700;color:#0f5132;}
+.small{font-size:12px;color:var(--muted);}
+.main{padding:20px;background:linear-gradient(180deg,#fafffa,#f2fff3);}
+.hud{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+.controls{display:flex;gap:10px;align-items:center;}
+button{background:var(--accent);color:white;border:0;padding:8px 14px;border-radius:10px;cursor:pointer;font-weight:600;box-shadow:0 4px 8px rgba(0,0,0,0.1);transition:background 0.2s ease, transform 0.1s ease;}
+button:hover{background:#3b9140;transform:translateY(-2px);}
+button.secondary{background:#eaf9eb;color:#0b3620;}
+.grid-wrap{background:linear-gradient(180deg,#e5f6e9,#dff2e6);padding:18px;border-radius:14px;border:2px solid #cde5cd;}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;}
+.plot{height:100px;border-radius:10px;background:linear-gradient(180deg,#f8fff8,#eefbef);border:2px solid #d7e8d7;position:relative;overflow:hidden;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;transition:transform 0.15s ease;}
+.plot:hover{transform:scale(1.05);}
+.soil{position:absolute;left:0;right:0;bottom:0;height:40%;background:linear-gradient(180deg,var(--soil-light),var(--soil-dark));border-top:2px solid #6c4421;display:flex;align-items:center;justify-content:center;color:white;font-weight:700;}
+.plant{position:absolute;bottom:38%;transform:translateY(6%) scale(0.9);text-align:center;font-size:28px;opacity:0;transition:all 0.6s ease;}
+.plant.grow{transform:translateY(6%) scale(1);opacity:1;}
+.plant .sprout{font-size:32px;transition:transform 0.6s ease;}
+.water-indicator{position:absolute;top:6px;left:6px;font-size:13px;padding:4px 6px;border-radius:6px;background:rgba(255,255,255,0.95);box-shadow:0 2px 4px rgba(0,0,0,0.08);}
+.log{margin-top:16px;font-size:13px;color:var(--muted);height:120px;overflow:auto;border-radius:10px;padding:10px;background:#fafff9;border:2px solid #e0f0df;box-shadow:inset 0 2px 6px rgba(0,0,0,0.05);}
+.footer{font-size:12px;color:var(--muted);margin-top:10px;text-align:center;}
+#loadingScreen{position:fixed;top:0;left:0;width:100%;height:100%;background:#4CAF50;display:flex;flex-direction:column;align-items:center;justify-content:center;color:white;font-size:24px;z-index:9999;}
+</style>
+</head>
+<body>
+<div id="loadingScreen">
+<div>🌱 Tiny Garden Simulator</div>
+<div style="margin-top:10px;">Loading...</div>
+</div>
+
+<div class="game">
+<aside class="sidebar">
+<div class="title">🌼 Tiny Garden</div>
+<div class="stats" id="stats">Day: <span id="day">1</span> • Time: <span id="time">Morning</span></div>
+<div class="money">$<span id="money">50</span></div>
+<div class="toolbar">
+<div class="tool active" data-tool="plant"><div class="label">🌱 Plant Seed</div><div class="small">cost $5</div></div>
+<div class="tool" data-tool="water"><div class="label">💧 Water</div><div class="small">keep healthy</div></div>
+<div class="tool" data-tool="fert"><div class="label">🌿 Fertilize</div><div class="small">boost growth</div></div>
+<div class="tool" data-tool="harv"><div class="label">🌸 Harvest</div><div class="small">sell for $10+</div></div>
+</div>
+<div class="log" id="log"></div>
+<div class="footer">Click a plot to use selected tool. Press Space to advance time.</div>
+</aside>
+
+<main class="main">
+<div class="hud">
+<div class="controls">
+<button id="advance">Advance Time</button>
+<button class="secondary" id="save">Save</button>
+<button class="secondary" id="load">Load</button>
+</div>
+<div class="controls">
+<div class="small">🌾 Seeds: <span id="seeds">5</span></div>
+</div>
+</div>
+<div class="grid-wrap"><div class="grid" id="garden"></div></div>
+</main>
+</div>
+
+<script>
+const COLS=6,ROWS=3,START_MONEY=50,SEED_COST=5,HARVEST_BASE=10;
+const state={day:1,timeOfDay:0,money:START_MONEY,seeds:5,tool:'plant',plots:[]};
+const garden=document.getElementById('garden'),moneyEl=document.getElementById('money'),dayEl=document.getElementById('day'),timeEl=document.getElementById('time'),seedsEl=document.getElementById('seeds'),logEl=document.getElementById('log'),statsEl=document.getElementById('stats');
+
+function log(txt){const p=document.createElement('div');p.textContent=txt;logEl.prepend(p);}
+function formatTime(t){return ['🌅 Morning','🌞 Afternoon','🌙 Evening'][t]||'Unknown';}
+function makePlot(){return{planted:false,seedType:null,growth:0,water:0,fert:0,alive:true};}
+function save(){localStorage.setItem('tinygarden',JSON.stringify(state));log('Game saved.');}
+function load(){const raw=localStorage.getItem('tinygarden');if(!raw){log('No save found.');return;}try{Object.assign(state,JSON.parse(raw));renderAll();log('Loaded save.');}catch(e){log('Failed to load.');}}
+
+function init(){for(let i=0;i<COLS*ROWS;i++)state.plots.push(makePlot());renderAll();attachListeners();
+setTimeout(()=>alert("🌱 Welcome to Tiny Garden!\n\n- Use the tools on the
